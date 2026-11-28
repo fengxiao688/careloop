@@ -1,0 +1,1 @@
+{"hosting":{"ignore":["firebase.json","**/.*","**/node_modules/**","config.js","README.md","SUBMISSION.md","DEMO-SCRIPT.md","USER-STEPS.md","SELF-CHECK.md","WORK-LOG.md"],"public":"."}}

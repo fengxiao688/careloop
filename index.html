@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CareLoop — A private daily care log for family caregivers</title>
+<meta name="description" content="CareLoop helps family caregivers keep a daily log of a loved one's care. Private notes are summarised on-device with Gemini Nano; deeper weekly insights use Gemini in the cloud through Firebase AI Logic.">
+<meta name="theme-color" content="#0c3b3e">
+<meta property="og:title" content="CareLoop — a private daily care log for family caregivers">
+<meta property="og:description" content="Daily care notes, understood privately: Gemini Nano on-device for the sensitive stuff, Gemini in the cloud for the big picture. Built with Firebase AI Logic.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='48' fill='%23e8a13c'/%3E%3Ctext x='50' y='68' font-size='52' text-anchor='middle' fill='%230c3b3e'%3E%E2%9D%A4%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+<script type="importmap">
+{
+  "imports": {
+    "firebase/app": "https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js",
+    "firebase/ai": "https://www.gstatic.com/firebasejs/13.3.0/firebase-ai.js",
+    "firebase/app-check": "https://www.gstatic.com/firebasejs/13.3.0/firebase-app-check.js"
+  }
+}
+</script>
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap header-inner">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">&#10084;</span>
+      <div>
+        <h1>CareLoop</h1>
+        <p class="tagline">A private daily care log for family caregivers</p>
+      </div>
+    </div>
+    <div class="status-pills" id="statusPills" aria-live="polite">
+      <span class="pill" id="pillDevice" title="On-device model (Gemini Nano) status">On-device: checking&hellip;</span>
+      <span class="pill" id="pillNet" title="Internet connection">Online</span>
+      <span class="pill" id="pillAi" title="Firebase AI Logic status">AI: checking&hellip;</span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- Setup / preview banner (hidden once Firebase is configured) -->
+  <section id="setupBanner" class="banner banner-warn" hidden>
+    <strong>Preview mode.</strong>
+    No Firebase config found yet, so the AI buttons below show clearly-labelled template
+    previews instead of live AI. To enable real hybrid AI, copy
+    <code>config.example.js</code> to <code>config.js</code> and paste your Firebase web app
+    config. See <code>README.md</code> and <code>USER-STEPS.md</code>.
+  </section>
+
+  <section class="hero">
+    <h2>Caring for someone with dementia is a full-time job nobody trained you for.</h2>
+    <p class="lede">
+      CareLoop is a daily log for the daughter, son, or spouse doing the caring.
+      Jot down how today went &mdash; mood, sleep, meals, medication, and anything
+      unusual &mdash; and let AI turn scattered notes into a clear summary, a family
+      update, and a weekly picture of how your loved one is really doing.
+    </p>
+    <p class="lede"><strong>The private part stays private.</strong> Daily summaries and family
+      updates are written by Gemini Nano <em>on this device</em> &mdash; your loved one&rsquo;s
+      health notes never leave the laptop. Only the deeper weekly analysis, which needs
+      a bigger model, goes to Gemini in the cloud through Firebase AI Logic.</p>
+  </section>
+
+  <section class="how" aria-label="How hybrid AI works in CareLoop">
+    <article class="how-card">
+      <h3>On-device <span class="chip chip-device">Gemini Nano</span></h3>
+      <p>Today&rsquo;s summary, the family update, and quick questions are answered on
+        this device. Works offline. Nothing you type leaves the browser.</p>
+    </article>
+    <article class="how-card">
+      <h3>In the cloud <span class="chip chip-cloud">Gemini 3.5 Flash-Lite</span></h3>
+      <p>The weekly insights report looks across all seven days &mdash; sleep trends,
+        mood patterns, medication adherence &mdash; and needs the bigger cloud model.
+        It only runs when you ask for it and only when you&rsquo;re online.</p>
+    </article>
+    <article class="how-card">
+      <h3>Your data stays yours</h3>
+      <p>No account. No server copy. Every entry is stored only in this browser
+        (localStorage). Export it or erase it any time. A privacy switch below can
+        lock the app to on-device only.</p>
+    </article>
+  </section>
+
+  <section class="privacy-row">
+    <label class="switch-label">
+      <input type="checkbox" id="privacyToggle">
+      <span><strong>Keep everything on this device</strong> &mdash; use on-device AI only.
+      Cloud features will be paused while this is on.</span>
+    </label>
+    <div class="data-actions">
+      <button class="btn btn-ghost" id="btnSample">Load a sample week</button>
+      <button class="btn btn-ghost" id="btnExport">Export my log (.json)</button>
+      <button class="btn btn-ghost btn-danger" id="btnClear">Erase all entries</button>
+    </div>
+  </section>
+
+  <!-- Week view -->
+  <section aria-labelledby="weekHeading">
+    <div class="section-head">
+      <h2 id="weekHeading">This week</h2>
+      <p class="section-sub">Tap a day to edit it. Days with no entry yet are blank.</p>
+    </div>
+    <div class="week-grid" id="weekGrid"></div>
+  </section>
+
+  <!-- Today's log form -->
+  <section class="log-form-card" aria-labelledby="logHeading">
+    <h2 id="logHeading">Log a day</h2>
+    <form id="logForm">
+      <div class="form-row">
+        <label>Date
+          <input type="date" id="fDate" required>
+        </label>
+        <label>Who is this log about?
+          <input type="text" id="fPerson" placeholder="e.g. Mum" maxlength="40">
+        </label>
+      </div>
+      <fieldset>
+        <legend>Overall mood today</legend>
+        <div class="mood-row" id="moodRow">
+          <label><input type="radio" name="mood" value="5"><span>😊 Bright</span></label>
+          <label><input type="radio" name="mood" value="4"><span>🙂 Calm</span></label>
+          <label><input type="radio" name="mood" value="3"><span>😐 Okay</span></label>
+          <label><input type="radio" name="mood" value="2"><span>😟 Low</span></label>
+          <label><input type="radio" name="mood" value="1"><span>😣 Agitated</span></label>
+        </div>
+      </fieldset>
+      <div class="form-row">
+        <label>Hours slept last night
+          <input type="number" id="fSleep" min="0" max="16" step="0.5" placeholder="e.g. 6.5">
+        </label>
+        <label>Medication taken?
+          <select id="fMeds">
+            <option value="">—</option>
+            <option value="all">Yes, all doses</option>
+            <option value="some">Some doses</option>
+            <option value="none">No doses</option>
+          </select>
+        </label>
+      </div>
+      <fieldset>
+        <legend>Meals eaten</legend>
+        <div class="meals-row">
+          <label><input type="checkbox" id="fMealB"> Breakfast</label>
+          <label><input type="checkbox" id="fMealL"> Lunch</label>
+          <label><input type="checkbox" id="fMealD"> Dinner</label>
+        </div>
+      </fieldset>
+      <label class="notes-label">Notes &mdash; anything unusual, worries, or good moments
+        <textarea id="fNotes" rows="4" maxlength="2000"
+          placeholder="e.g. Mum was restless after lunch and kept asking to go home. She ate well at dinner and laughed at an old photo."></textarea>
+      </label>
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary">Save this day</button>
+        <span class="form-status" id="formStatus" role="status"></span>
+      </div>
+    </form>
+  </section>
+
+  <!-- AI studio -->
+  <section aria-labelledby="aiHeading">
+    <div class="section-head">
+      <h2 id="aiHeading">AI studio</h2>
+      <p class="section-sub">Every result is labelled with where it was computed &mdash;
+        on this device, or in the cloud. Private daily notes are never sent to the cloud.</p>
+    </div>
+    <div class="ai-grid">
+
+      <article class="ai-card" id="cardSummary">
+        <h3>1 &middot; Summarise today</h3>
+        <p>Turns today&rsquo;s log into a short, clear paragraph for your own records.</p>
+        <p class="route">Route: <span class="chip chip-device">on-device preferred</span></p>
+        <button class="btn btn-primary" data-ai="summary">Summarise today</button>
+        <div class="ai-output" data-output="summary" aria-live="polite"></div>
+      </article>
+
+      <article class="ai-card" id="cardFamily">
+        <h3>2 &middot; Draft a family update</h3>
+        <p>A warm, plain-language message to send to siblings or relatives &mdash; no
+          medical jargon, no alarming detail unless you ask for it.</p>
+        <p class="route">Route: <span class="chip chip-device">on-device preferred</span></p>
+        <button class="btn btn-primary" data-ai="family">Draft family update</button>
+        <div class="ai-output" data-output="family" aria-live="polite"></div>
+      </article>
+
+      <article class="ai-card" id="cardAsk">
+        <h3>3 &middot; Ask about this week</h3>
+        <p>Ask one question about the week so far &mdash; for example,
+          &ldquo;How has Mum&rsquo;s sleep been?&rdquo;</p>
+        <p class="route">Route: <span class="chip chip-device">on-device preferred</span></p>
+        <label class="sr-only" for="askInput">Your question about this week</label>
+        <input type="text" id="askInput" maxlength="300"
+          placeholder="e.g. How has Mum&rsquo;s sleep been this week?">
+        <button class="btn btn-primary" data-ai="ask">Ask</button>
+        <div class="ai-output" data-output="ask" aria-live="polite"></div>
+      </article>
+
+      <article class="ai-card ai-card-wide" id="cardWeekly">
+        <h3>4 &middot; Weekly insights report</h3>
+        <p>The deeper look: sleep and mood trends, medication adherence, anything
+          worth mentioning to the doctor, and gentle suggestions for next week.
+          Needs the cloud model, so it only runs when you&rsquo;re online and privacy
+          mode is off.</p>
+        <p class="route">Route: <span class="chip chip-cloud">cloud (Gemini 3.5 Flash-Lite)</span></p>
+        <button class="btn btn-cloud" data-ai="weekly">Generate weekly insights</button>
+        <div class="ai-output" data-output="weekly" aria-live="polite"></div>
+      </article>
+
+    </div>
+  </section>
+
+  <section class="model-status" aria-labelledby="modelHeading">
+    <h2 id="modelHeading">What&rsquo;s happening under the hood</h2>
+    <p id="modelStatusText">Checking on-device model&hellip;</p>
+    <p class="fineprint">On-device inference uses the Chrome Prompt API (Gemini Nano) via
+      Firebase AI Logic, SDK v13.3.0. Cloud inference uses the Gemini Developer API
+      (gemini-3.5-flash-lite, free tier) via Firebase AI Logic. Firebase App Check is
+      enforced; debug tokens are used for local development. Your log entries never
+      leave this browser except inside a cloud weekly-insights request, which you
+      trigger yourself.</p>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p>CareLoop &mdash; built for the #BuildHybridAI 2026 hackathon (Google / Firebase).
+      Open source under the Apache License 2.0. This app is a personal organisation
+      tool, not a medical device; it does not diagnose or replace professional advice.
+      If you are worried about someone&rsquo;s health, contact their doctor.</p>
+  </div>
+</footer>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

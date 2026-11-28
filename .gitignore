@@ -1,0 +1,6 @@
+# Real Firebase config — never commit this. Copy config.example.js to config.js.
+config.js
+
+# Firebase local tooling
+.firebase/
+node_modules/
